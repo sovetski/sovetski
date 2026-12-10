@@ -49,6 +49,8 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / "assets"
 # project cards: two per row, the left one carries the gutter as transparent padding
 CARD_W, CARD_H, GUTTER = 416, 72, 12
+# images sit on a text line, which already adds about 6px below each of them
+LINE_GAP = 6
 
 
 # ------------------------------------------------------------------- data ---
@@ -230,6 +232,7 @@ def render(d, t):
                   f'stroke="{t["border"]}" stroke-opacity="0.6"/>')
 
     title = f"{NAME} — {' '.join(HEADLINE)}. {d['total']:,} contributions in the last 12 months."
+    H += GUTTER - LINE_GAP  # transparent spacing before the project cards
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" '
             f'font-family="{FONT}" role="img"><title>{esc(title)}</title>{b}</svg>\n')
 
@@ -252,7 +255,7 @@ def project_card(project, t, pad_right):
     b += (f'<circle cx="{cx}" cy="{cy}" r="14" fill="none" stroke="{t["border"]}"/>'
           f'<path d="M{cx - 4} {cy + 4} L{cx + 4} {cy - 4} M{cx - 2.5} {cy - 4} H{cx + 4} V{cy + 2.5}" fill="none" '
           f'stroke="{t["muted"]}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>')
-    tw, th = w + (GUTTER if pad_right else 0), h + GUTTER
+    tw, th = w + (GUTTER if pad_right else 0), h + GUTTER - LINE_GAP
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{tw}" height="{th}" viewBox="0 0 {tw} {th}" '
             f'font-family="{FONT}" role="img"><title>{esc(project["name"])} — {esc(project["description"])}</title>{b}</svg>\n')
 
