@@ -49,8 +49,8 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / "assets"
 # project cards: two per row, the left one carries the gutter as transparent padding
 CARD_W, CARD_H, GUTTER = 416, 72, 12
-# images sit on a text line, which already adds about 6px below each of them
-LINE_GAP = 6
+# images sit on a text line, which already adds about 5px below each of them
+LINE_GAP = 5
 # space between the bento, the project cards and the snake
 SECTION = 24
 # band the snake needs above its grid, part of the snake image itself
