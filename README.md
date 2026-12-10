@@ -1,47 +1,17 @@
-<h1>I'm a Full-Stack Developer</h1>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/bento-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="assets/bento-light.svg" />
+  <img width="846" src="assets/bento-light.svg" alt="Ahliman Huseynov — developer & product creator. Independent, based in France, coding since 2014. Now building NDNCI, Actilot, Mailcove, Relaynest and Computy." />
+</picture>
 
-<p>
-<ul>
-	<li>👨‍💻 I am currently working in a company and on my side projects in my free time.</li>
-	<li>📚 Learning everything about Frontend and Backend technologies</li>
-	<li>💪🏼 Future Goals: Learn more technologies, improving myself.</li>
-</ul>
-</p>
+<br /><br />
 
-<h2> My activity </h2>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/sovetski/sovetski/snake-output/github-contribution-grid-snake-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/sovetski/sovetski/snake-output/github-contribution-grid-snake.svg" />
+  <img width="846" src="https://raw.githubusercontent.com/sovetski/sovetski/snake-output/github-contribution-grid-snake.svg" alt="Contribution graph of the last 12 months, eaten by a snake" />
+</picture>
 
-<p align="center">
-<img alt="GIF" height="160px" src="assets/img/dev-activity.gif" />
-</p>
+<br />
 
-<h4> Even if for me the activity on GitHub does not reflect the level of a developer, I know that for some it is important. I try to contribute as much as possible in my free time, but unfortunately not all agencies store their project on GitHub, which means that despite the fact that I work every day, you don't see my activity on GitHub 👀</h4>
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/sovetski/sovetski/snake-output/github-contribution-grid-snake-dark.svg"/>
-    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/sovetski/sovetski/snake-output/github-contribution-grid-snake.svg"/>
-    <img alt="github contribution grid snake animation" src="https://raw.githubusercontent.com/sovetski/sovetski/snake-output/github-contribution-grid-snake.svg"/>
-  </picture>
-</p>
-
-<h2> There are some statistics about my profile </h2>
-
-<p align="center">
-	<picture>
-		<source
-		  srcset="https://github-readme-stats-wine-five-23.vercel.app/api?username=sovetski&count_private=true&show_icons=true&hide_title=true&theme=dark"
-		  media="(prefers-color-scheme: dark)"
-		/>
-		<source
-		  srcset="https://github-readme-stats-wine-five-23.vercel.app/api?username=sovetski&count_private=true&show_icons=true&hide_title=true&theme=default"
-		  media="(prefers-color-scheme: light), (prefers-color-scheme: no-preference)"
-		/>
-		<img src="https://github-readme-stats-wine-five-23.vercel.app/api?username=sovetski&count_private=true&show_icons=true&hide_title=true" />
-	</picture>
-</p>
-
-<p align="center">
-	<picture>
-		<img src="https://github-readme-stats-wine-five-23.vercel.app/api/top-langs/?username=sovetski&layout=donut" />
-	</picture>
-</p>
+[Portfolio](https://www.ahlimanhuseynov.com/en) · [NDNCI](https://www.ndnci.com) · [LinkedIn](https://www.linkedin.com/in/hsynv/) · [Stack Overflow](https://stackoverflow.com/users/7186622/ah-hu) · [Contact](https://www.ahlimanhuseynov.com/en/contact)

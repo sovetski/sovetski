@@ -1,0 +1,63 @@
+name: Profile visuals
+
+on:
+  # every day at 00:00 UTC
+  schedule:
+    - cron: "0 0 * * *"
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  snake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # contribution graph eaten by a snake, in the profile's teal palette
+      - name: Generate snake SVGs
+        uses: Platane/snk/svg-only@v3
+        with:
+          github_user_name: ${{ github.repository_owner }}
+          outputs: |
+            dist/github-contribution-grid-snake.svg?color_snake=#087f5b&color_dots=#ebedf0,#c3fae8,#63e6be,#20c997,#0ca678
+            dist/github-contribution-grid-snake-dark.svg?color_snake=#c3fae8&color_dots=#161b22,#0b3b30,#0f5c49,#12916f,#20c997
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push to the snake-output branch
+        uses: crazy-max/ghaction-github-pages@v5
+        with:
+          target_branch: snake-output
+          build_dir: dist
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  bento:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # personal token with read access to private repositories, so the
+      # language breakdown covers them. Without it this job leaves the
+      # committed cards untouched.
+      STATS_TOKEN: ${{ secrets.STATS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        if: env.STATS_TOKEN != ''
+
+      - name: Generate bento cards
+        if: env.STATS_TOKEN != ''
+        run: python3 scripts/generate.py
+        env:
+          GH_TOKEN: ${{ secrets.STATS_TOKEN }}
+
+      - name: Commit updated cards
+        if: env.STATS_TOKEN != ''
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets
+          git diff --cached --quiet || (git commit -m "Update profile cards" && git push)

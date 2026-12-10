@@ -1,0 +1,225 @@
+#!/usr/bin/env python3
+"""Generate the profile bento cards (light + dark SVG) from the GitHub GraphQL API.
+
+Usage: GH_TOKEN=<token> python3 scripts/generate.py
+Standard library only. The token needs read access to private repositories
+for the language breakdown to cover them; contributions work with any token.
+"""
+import datetime as dt
+import html
+import json
+import os
+import pathlib
+import urllib.request
+
+# ---------------------------------------------------------------- content ---
+LOGIN = os.environ.get("PROFILE_LOGIN", "sovetski")
+NAME = "Ahliman Huseynov"
+HEADLINE = ["Developer &", "product creator"]
+TAGLINE = "Independent · based in France · coding since 2014"
+BUILDING = [
+    ("NDNCI", "online tools platform"),
+    ("Actilot", "AI browser agent"),
+    ("Mailcove", "email testing server"),
+    ("Relaynest", "email infrastructure"),
+    ("Computy", "native hardware inspector"),
+]
+YEARS_SHOWN = 7
+LANGS_SHOWN = 5
+IGNORED_LANGS = set()
+
+# ------------------------------------------------------------------ theme ---
+FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif"
+THEMES = {
+    "light": dict(border="#d1d9e0", text="#1f2328", muted="#59636e", tile="#f6f8fa",
+                  accent="#0ca678", soft="#96f2d7", track="#e6eaef"),
+    "dark": dict(border="#3d444d", text="#f0f6fc", muted="#9198a1", tile="#151b23",
+                 accent="#20c997", soft="#087f5b", track="#262c36"),
+}
+OUT = pathlib.Path(__file__).resolve().parent.parent / "assets"
+
+
+# ------------------------------------------------------------------- data ---
+def gql(query, variables=None):
+    token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+    if not token:
+        raise SystemExit("GH_TOKEN is required")
+    req = urllib.request.Request(
+        "https://api.github.com/graphql",
+        data=json.dumps({"query": query, "variables": variables or {}}).encode(),
+        headers={"Authorization": f"bearer {token}", "User-Agent": "profile-readme"},
+    )
+    with urllib.request.urlopen(req, timeout=60) as res:
+        body = json.load(res)
+    if body.get("errors"):
+        raise SystemExit(f"GraphQL error: {body['errors']}")
+    return body["data"]
+
+
+def fetch():
+    now = dt.datetime.now(dt.timezone.utc)
+    years = list(range(now.year - YEARS_SHOWN + 1, now.year + 1))
+    per_year = "".join(
+        f'y{y}: contributionsCollection(from:"{y}-01-01T00:00:00Z", to:"{min(now, dt.datetime(y, 12, 31, 23, 59, 59, tzinfo=dt.timezone.utc)):%Y-%m-%dT%H:%M:%SZ}")'
+        "{contributionCalendar{totalContributions}}"
+        for y in years
+    )
+    user = gql(
+        "query($login:String!){user(login:$login){"
+        "contributionsCollection{contributionCalendar{totalContributions "
+        "weeks{contributionDays{date contributionCount}}}}" + per_year + "}}",
+        {"login": LOGIN},
+    )["user"]
+
+    cal = user["contributionsCollection"]["contributionCalendar"]
+    weeks = cal["weeks"]
+    days = [d["contributionCount"] for w in weeks for d in w["contributionDays"]][-365:]
+    streak = best = 0
+    for count in days:
+        streak = streak + 1 if count else 0
+        best = max(best, streak)
+
+    sizes, cursor = {}, None
+    while True:
+        repos = gql(
+            "query($login:String!,$cursor:String){user(login:$login){"
+            "repositories(first:100, after:$cursor, isFork:false, ownerAffiliations:[OWNER, ORGANIZATION_MEMBER]){"
+            "pageInfo{hasNextPage endCursor} "
+            "nodes{languages(first:10, orderBy:{field:SIZE, direction:DESC}){edges{size node{name}}}}}}}",
+            {"login": LOGIN, "cursor": cursor},
+        )["user"]["repositories"]
+        for repo in repos["nodes"]:
+            for edge in repo["languages"]["edges"]:
+                name = edge["node"]["name"]
+                if name not in IGNORED_LANGS:
+                    sizes[name] = sizes.get(name, 0) + edge["size"]
+        if not repos["pageInfo"]["hasNextPage"]:
+            break
+        cursor = repos["pageInfo"]["endCursor"]
+    total = sum(sizes.values()) or 1
+    langs = [(n, 100 * s / total) for n, s in sorted(sizes.items(), key=lambda kv: -kv[1])[:LANGS_SHOWN]]
+
+    return dict(
+        total=cal["totalContributions"],
+        weekly=[sum(d["contributionCount"] for d in w["contributionDays"]) for w in weeks][-52:],
+        active=sum(1 for c in days if c),
+        span=len(days),
+        streak=best,
+        years=[(y, user[f"y{y}"]["contributionCalendar"]["totalContributions"]) for y in years],
+        langs=langs,
+    )
+
+
+# ----------------------------------------------------------------- render ---
+def esc(value):
+    return html.escape(str(value), quote=True)
+
+
+def short(n):
+    return f"{n / 1000:.1f}k" if n >= 1000 else str(n)
+
+
+def pct(p):
+    return f"{p:.1f}".rstrip("0").rstrip(".") + "%" if p < 10 else f"{p:.0f}%"
+
+
+def tile(x, y, w, h, t, label=None):
+    out = (f'<rect x="{x + .5}" y="{y + .5}" width="{w - 1}" height="{h - 1}" rx="14" '
+           f'fill="{t["tile"]}" stroke="{t["border"]}"/>')
+    if label:
+        out += (f'<text x="{x + 20}" y="{y + 30}" font-size="11" font-weight="600" '
+                f'fill="{t["muted"]}" letter-spacing="0.8">{esc(label.upper())}</text>')
+    return out
+
+
+def render(d, t):
+    W, H, G = 846, 404, 12
+    b = ""
+
+    # identity
+    w1, w2 = 422, 200
+    b += tile(0, 0, w1, 190, t)
+    b += (f'<circle cx="26" cy="30" r="5" fill="{t["accent"]}"/>'
+          f'<text x="40" y="34.5" font-size="13" font-weight="600" fill="{t["text"]}">{esc(NAME)}</text>')
+    for i, line in enumerate(HEADLINE):
+        b += (f'<text x="20" y="{92 + i * 34}" font-size="29" font-weight="700" fill="{t["text"]}" '
+              f'letter-spacing="-0.8">{esc(line)}</text>')
+    b += f'<text x="20" y="160" font-size="13" fill="{t["muted"]}">{esc(TAGLINE)}</text>'
+
+    # contributions, last 12 months
+    x = w1 + G
+    b += tile(x, 0, w2, 190, t, "Contributions")
+    b += (f'<text x="{x + 20}" y="84" font-size="34" font-weight="700" fill="{t["text"]}" '
+          f'letter-spacing="-1">{d["total"]:,}</text>'
+          f'<text x="{x + 20}" y="104" font-size="12" fill="{t["muted"]}">in the last 12 months</text>')
+    peak = max(d["weekly"]) or 1
+    bw = (w2 - 40) / len(d["weekly"])
+    for i, v in enumerate(d["weekly"]):
+        bh = max(2, 44 * (v / peak) ** 0.6)
+        b += (f'<rect x="{x + 20 + i * bw:.1f}" y="{170 - bh:.1f}" width="{bw - 1:.1f}" '
+              f'height="{bh:.1f}" rx="1" fill="{t["accent"]}"/>')
+
+    # active days
+    x += w2 + G
+    b += tile(x, 0, w2, 190, t, "Active days")
+    b += (f'<text x="{x + 20}" y="84" font-size="34" font-weight="700" fill="{t["text"]}" letter-spacing="-1">'
+          f'{d["active"]}<tspan font-size="16" font-weight="500" fill="{t["muted"]}" letter-spacing="0"> / {d["span"]}</tspan></text>'
+          f'<text x="{x + 20}" y="104" font-size="12" fill="{t["muted"]}">longest streak · {d["streak"]} days</text>'
+          f'<rect x="{x + 20}" y="158" width="{w2 - 40}" height="8" rx="4" fill="{t["track"]}"/>'
+          f'<rect x="{x + 20}" y="158" width="{(w2 - 40) * d["active"] / max(d["span"], 1):.1f}" height="8" rx="4" fill="{t["accent"]}"/>')
+
+    # by year
+    y, wa = 190 + G, 274
+    h2 = H - y
+    b += tile(0, y, wa, h2, t, "By year")
+    peak = max(v for _, v in d["years"]) or 1
+    bw = (wa - 40) / len(d["years"])
+    best = max(range(len(d["years"])), key=lambda i: d["years"][i][1])
+    for i, (year, v) in enumerate(d["years"]):
+        bh = max(3, 96 * v / peak)
+        bx = 20 + i * bw
+        b += (f'<rect x="{bx + 4:.1f}" y="{y + 158 - bh:.1f}" width="{bw - 8:.1f}" height="{bh:.1f}" rx="3" '
+              f'fill="{t["accent"] if i == best else t["soft"]}"/>'
+              f'<text x="{bx + bw / 2:.1f}" y="{y + 178}" font-size="10.5" text-anchor="middle" '
+              f'fill="{t["muted"]}">’{year % 100:02d}</text>')
+        if i == best:
+            b += (f'<text x="{bx + bw / 2:.1f}" y="{y + 54}" font-size="11" font-weight="600" '
+                  f'text-anchor="middle" fill="{t["text"]}">{short(v)}</text>')
+
+    # languages
+    x = wa + G
+    b += tile(x, y, wa, h2, t, "Languages")
+    for i, (name, p) in enumerate(d["langs"]):
+        ly = y + 58 + i * 27
+        b += (f'<text x="{x + 20}" y="{ly}" font-size="12.5" fill="{t["text"]}">{esc(name)}</text>'
+              f'<text x="{x + wa - 20}" y="{ly}" font-size="12" text-anchor="end" fill="{t["muted"]}">{pct(p)}</text>'
+              f'<rect x="{x + 20}" y="{ly + 6}" width="{wa - 40}" height="4" rx="2" fill="{t["track"]}"/>'
+              f'<rect x="{x + 20}" y="{ly + 6}" width="{max(4, (wa - 40) * p / 100):.1f}" height="4" rx="2" fill="{t["accent"]}"/>')
+
+    # now building
+    x += wa + G
+    wc = W - x
+    b += tile(x, y, wc, h2, t, "Now building")
+    for i, (name, what) in enumerate(BUILDING):
+        ly = y + 60 + i * 27
+        b += (f'<text x="{x + 20}" y="{ly}" font-size="13" font-weight="600" fill="{t["text"]}">{esc(name)}'
+              f'<tspan font-weight="400" fill="{t["muted"]}" dx="6">{esc(what)}</tspan></text>')
+        if i < len(BUILDING) - 1:
+            b += (f'<line x1="{x + 20}" y1="{ly + 10}" x2="{x + wc - 20}" y2="{ly + 10}" '
+                  f'stroke="{t["border"]}" stroke-opacity="0.6"/>')
+
+    title = f"{NAME} — {' '.join(HEADLINE)}. {d['total']:,} contributions in the last 12 months."
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" '
+            f'font-family="{FONT}" role="img"><title>{esc(title)}</title>{b}</svg>\n')
+
+
+def main():
+    data = fetch()
+    OUT.mkdir(exist_ok=True)
+    for theme, tokens in THEMES.items():
+        (OUT / f"bento-{theme}.svg").write_text(render(data, tokens), encoding="utf-8")
+    print(json.dumps({k: v for k, v in data.items() if k != "weekly"}))
+
+
+if __name__ == "__main__":
+    main()
