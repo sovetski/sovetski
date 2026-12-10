@@ -24,13 +24,9 @@ LOGIN = os.environ.get("PROFILE_LOGIN", "sovetski")
 NAME = "Ahliman Huseynov"
 HEADLINE = ["Developer &", "product creator"]
 TAGLINE = "Independent · based in France · coding since 2014"
-BUILDING = [
-    ("NDNCI", "online tools platform"),
-    ("Actilot", "AI browser agent"),
-    ("Mailcove", "email testing server"),
-    ("Relaynest", "email infrastructure"),
-    ("Computy", "native hardware inspector"),
-]
+# frameworks and tools, complements the language breakdown
+STACK = ["Symfony", "React", "Next.js", "NestJS", "Node.js", "React Native",
+         "Tailwind CSS", "WordPress", "Docker", "MySQL"]
 YEARS_SHOWN = 7
 LANGS_SHOWN = 5
 IGNORED_LANGS = set()
@@ -223,17 +219,20 @@ def render(d, t):
               f'<rect x="{x + 20}" y="{ly + 6}" width="{wa - 40}" height="4" rx="2" fill="{t["track"]}"/>'
               f'<rect x="{x + 20}" y="{ly + 6}" width="{max(4, (wa - 40) * p / 100):.1f}" height="4" rx="2" fill="{t["accent"]}"/>')
 
-    # now building
+    # stack
     x += wa + G
     wc = W - x
-    b += tile(x, y, wc, h2, t, "Now building")
-    for i, (name, what) in enumerate(BUILDING):
-        ly = y + 60 + i * 27
-        b += (f'<text x="{x + 20}" y="{ly}" font-size="13" font-weight="600" fill="{t["text"]}">{esc(name)}'
-              f'<tspan font-weight="400" fill="{t["muted"]}" dx="6">{esc(what)}</tspan></text>')
-        if i < len(BUILDING) - 1:
-            b += (f'<line x1="{x + 20}" y1="{ly + 10}" x2="{x + wc - 20}" y2="{ly + 10}" '
-                  f'stroke="{t["border"]}" stroke-opacity="0.6"/>')
+    b += tile(x, y, wc, h2, t, "Stack")
+    px, py, ph = x + 20, y + 48, 26
+    for name in STACK:
+        pw = round(len(name) * 6.9 + 22)  # estimated text width plus padding
+        if px + pw > x + wc - 20:
+            px, py = x + 20, py + ph + 8
+        b += (f'<rect x="{px + .5}" y="{py + .5}" width="{pw - 1}" height="{ph - 1}" rx="{ph / 2 - .5}" '
+              f'fill="none" stroke="{t["border"]}"/>'
+              f'<text x="{px + pw / 2}" y="{py + 17}" font-size="12" font-weight="500" text-anchor="middle" '
+              f'fill="{t["text"]}">{esc(name)}</text>')
+        px += pw + 8
 
     title = f"{NAME} — {' '.join(HEADLINE)}. {d['total']:,} contributions in the last 12 months."
     H += SECTION - LINE_GAP  # transparent spacing before the project cards
