@@ -53,6 +53,7 @@ jobs:
         run: python3 scripts/generate.py
         env:
           GH_TOKEN: ${{ secrets.STATS_TOKEN }}
+          PUBLIC_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Commit updated cards
         if: env.STATS_TOKEN != ''

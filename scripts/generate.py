@@ -2,8 +2,14 @@
 """Generate the profile bento cards (light + dark SVG) from the GitHub GraphQL API.
 
 Usage: GH_TOKEN=<token> python3 scripts/generate.py
-Standard library only. The token needs read access to private repositories
-for the language breakdown to cover them; contributions work with any token.
+Standard library only.
+
+GH_TOKEN      lists repositories for the language breakdown; give it read
+              access to private repositories so they are counted.
+PUBLIC_TOKEN  optional, reads the contribution calendar. A token that is not
+              a restricted personal token (e.g. the workflow GITHUB_TOKEN)
+              sees the same totals as the public profile, including
+              anonymised private contributions. Falls back to GH_TOKEN.
 """
 import datetime as dt
 import html
@@ -27,6 +33,8 @@ BUILDING = [
 YEARS_SHOWN = 7
 LANGS_SHOWN = 5
 IGNORED_LANGS = set()
+# organizations whose public repositories count in the language breakdown
+ORGS = ["ndnci"]
 
 # ------------------------------------------------------------------ theme ---
 FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif"
@@ -40,8 +48,8 @@ OUT = pathlib.Path(__file__).resolve().parent.parent / "assets"
 
 
 # ------------------------------------------------------------------- data ---
-def gql(query, variables=None):
-    token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+def gql(query, variables=None, public=False):
+    token = (public and os.environ.get("PUBLIC_TOKEN")) or os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
     if not token:
         raise SystemExit("GH_TOKEN is required")
     req = urllib.request.Request(
@@ -69,6 +77,7 @@ def fetch():
         "contributionsCollection{contributionCalendar{totalContributions "
         "weeks{contributionDays{date contributionCount}}}}" + per_year + "}}",
         {"login": LOGIN},
+        public=True,
     )["user"]
 
     cal = user["contributionsCollection"]["contributionCalendar"]
@@ -79,23 +88,30 @@ def fetch():
         streak = streak + 1 if count else 0
         best = max(best, streak)
 
-    sizes, cursor = {}, None
-    while True:
-        repos = gql(
-            "query($login:String!,$cursor:String){user(login:$login){"
-            "repositories(first:100, after:$cursor, isFork:false, ownerAffiliations:[OWNER, ORGANIZATION_MEMBER]){"
-            "pageInfo{hasNextPage endCursor} "
-            "nodes{languages(first:10, orderBy:{field:SIZE, direction:DESC}){edges{size node{name}}}}}}}",
-            {"login": LOGIN, "cursor": cursor},
-        )["user"]["repositories"]
-        for repo in repos["nodes"]:
-            for edge in repo["languages"]["edges"]:
-                name = edge["node"]["name"]
-                if name not in IGNORED_LANGS:
-                    sizes[name] = sizes.get(name, 0) + edge["size"]
-        if not repos["pageInfo"]["hasNextPage"]:
-            break
-        cursor = repos["pageInfo"]["endCursor"]
+    langs_q = ("pageInfo{hasNextPage endCursor} nodes{nameWithOwner "
+               "languages(first:10, orderBy:{field:SIZE, direction:DESC}){edges{size node{name}}}}")
+    sources = [("user", LOGIN, "isFork:false, ownerAffiliations:[OWNER, ORGANIZATION_MEMBER]")]
+    sources += [("organization", org, "isFork:false, privacy:PUBLIC") for org in ORGS]
+    sizes, seen = {}, set()
+    for kind, login, filters in sources:
+        cursor = None
+        while True:
+            repos = gql(
+                "query($login:String!,$cursor:String){owner:%s(login:$login){"
+                "repositories(first:100, after:$cursor, %s){%s}}}" % (kind, filters, langs_q),
+                {"login": login, "cursor": cursor},
+            )["owner"]["repositories"]
+            for repo in repos["nodes"]:
+                if repo["nameWithOwner"] in seen:
+                    continue
+                seen.add(repo["nameWithOwner"])
+                for edge in repo["languages"]["edges"]:
+                    name = edge["node"]["name"]
+                    if name not in IGNORED_LANGS:
+                        sizes[name] = sizes.get(name, 0) + edge["size"]
+            if not repos["pageInfo"]["hasNextPage"]:
+                break
+            cursor = repos["pageInfo"]["endCursor"]
     total = sum(sizes.values()) or 1
     langs = [(n, 100 * s / total) for n, s in sorted(sizes.items(), key=lambda kv: -kv[1])[:LANGS_SHOWN]]
 
