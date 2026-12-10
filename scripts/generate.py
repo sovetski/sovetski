@@ -100,6 +100,7 @@ def fetch():
                 "query($login:String!,$cursor:String){owner:%s(login:$login){"
                 "repositories(first:100, after:$cursor, %s){%s}}}" % (kind, filters, langs_q),
                 {"login": login, "cursor": cursor},
+                public=kind == "organization",  # public data; org policies may reject personal tokens
             )["owner"]["repositories"]
             for repo in repos["nodes"]:
                 if repo["nameWithOwner"] in seen:
