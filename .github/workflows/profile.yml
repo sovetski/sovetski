@@ -17,6 +17,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - uses: actions/checkout@v4
+
       # contribution graph eaten by a snake, in the profile's teal palette
       - name: Generate snake SVGs
         uses: Platane/snk/svg-only@v3
@@ -27,6 +29,9 @@ jobs:
             dist/github-contribution-grid-snake-dark.svg?color_snake=#c3fae8&color_dots=#161b22,#0b3b30,#0f5c49,#12916f,#20c997
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Trim the empty band above the grid
+        run: python3 scripts/trim_snake.py dist/*.svg
 
       - name: Push to the snake-output branch
         uses: crazy-max/ghaction-github-pages@v5

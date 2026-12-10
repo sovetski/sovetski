@@ -51,6 +51,10 @@ OUT = ROOT / "assets"
 CARD_W, CARD_H, GUTTER = 416, 72, 12
 # images sit on a text line, which already adds about 6px below each of them
 LINE_GAP = 6
+# space between the bento, the project cards and the snake
+SECTION = 24
+# band the snake needs above its grid, part of the snake image itself
+SNAKE_LANE = 15
 
 
 # ------------------------------------------------------------------- data ---
@@ -232,12 +236,12 @@ def render(d, t):
                   f'stroke="{t["border"]}" stroke-opacity="0.6"/>')
 
     title = f"{NAME} — {' '.join(HEADLINE)}. {d['total']:,} contributions in the last 12 months."
-    H += GUTTER - LINE_GAP  # transparent spacing before the project cards
+    H += SECTION - LINE_GAP  # transparent spacing before the project cards
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" '
             f'font-family="{FONT}" role="img"><title>{esc(title)}</title>{b}</svg>\n')
 
 
-def project_card(project, t, pad_right):
+def project_card(project, t, pad_right, pad_bottom):
     w, h = CARD_W, CARD_H
     b = (f'<rect x="0.5" y="0.5" width="{w - 1}" height="{h - 1}" rx="14" fill="{t["tile"]}" stroke="{t["border"]}"/>')
     icon = project.get("icon")
@@ -255,7 +259,7 @@ def project_card(project, t, pad_right):
     b += (f'<circle cx="{cx}" cy="{cy}" r="14" fill="none" stroke="{t["border"]}"/>'
           f'<path d="M{cx - 4} {cy + 4} L{cx + 4} {cy - 4} M{cx - 2.5} {cy - 4} H{cx + 4} V{cy + 2.5}" fill="none" '
           f'stroke="{t["muted"]}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>')
-    tw, th = w + (GUTTER if pad_right else 0), h + GUTTER - LINE_GAP
+    tw, th = w + (GUTTER if pad_right else 0), h + pad_bottom
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{tw}" height="{th}" viewBox="0 0 {tw} {th}" '
             f'font-family="{FONT}" role="img"><title>{esc(project["name"])} — {esc(project["description"])}</title>{b}</svg>\n')
 
@@ -267,9 +271,11 @@ def render_projects():
     keep, rows = set(), []
     for i, project in enumerate(projects):
         left = i % 2 == 0
+        last_row = i // 2 == (len(projects) - 1) // 2
+        pad = (SECTION - SNAKE_LANE if last_row else GUTTER) - LINE_GAP
         for theme, tokens in THEMES.items():
             name = f'{project["slug"]}-{theme}.svg'
-            (out / name).write_text(project_card(project, tokens, left), encoding="utf-8")
+            (out / name).write_text(project_card(project, tokens, left, pad), encoding="utf-8")
             keep.add(name)
         base = f'assets/projects/{project["slug"]}'
         width = CARD_W + (GUTTER if left else 0)
@@ -292,7 +298,7 @@ def render_projects():
     if start in text and end in text:
         head, rest = text.split(start, 1)
         tail = rest.split(end, 1)[1]
-        readme.write_text(f"{head}{start}\n<p>\n" + "<br />\n".join(rows) + f"\n</p>\n{end}{tail}", encoding="utf-8")
+        readme.write_text(f"{head}{start}\n" + "<br />\n".join(rows) + f"\n{end}{tail}", encoding="utf-8")
 
 
 def main():
