@@ -1,0 +1,12 @@
+[
+  {"slug": "ndnci", "name": "NDNCI", "description": "Online tools platform, free and paid", "url": "https://www.ndnci.com", "icon": "ndnci.png"},
+  {"slug": "actilot", "name": "Actilot", "description": "Local-first AI browser agent", "url": "https://actilot.ndnci.workers.dev/install/", "icon": "actilot.png"},
+  {"slug": "bragnan", "name": "Bragnan", "description": "Private assistant that runs on your server", "url": "https://github.com/ndnci/bragnan", "icon": "bragnan.png"},
+  {"slug": "slimmy", "name": "Slimmy", "description": "Storage optimization engine for developers", "url": "https://github.com/ndnci/slimmy", "icon": "slimmy.png"},
+  {"slug": "mailcove", "name": "Mailcove", "description": "Catch and test every email your apps send", "url": "https://github.com/ndnci/mailcove", "icon": "mailcove.png"},
+  {"slug": "relaynest", "name": "Relaynest", "description": "Self-hosted email infrastructure control plane", "url": "https://github.com/ndnci/relaynest", "icon": "relaynest.png"},
+  {"slug": "computy", "name": "Computy", "description": "Inspect, test and track your hardware", "url": "https://github.com/ndnci/computy", "icon": "computy.png"},
+  {"slug": "translify", "name": "Translify", "description": "i18n CLI: extract, sync, detect, translate", "url": "https://github.com/ndnci/translify", "icon": "translify.png"},
+  {"slug": "symfony-tools", "name": "Symfony Tools", "description": "Symfony commands inside VS Code", "url": "https://marketplace.visualstudio.com/items?itemName=NDNCI.vscode-symfony-tools", "icon": "symfony-tools.png"},
+  {"slug": "mentorjs", "name": "MentorJS", "description": "Guided tours for web interfaces", "url": "https://github.com/ndnci/mentorjs", "icon": null}
+]

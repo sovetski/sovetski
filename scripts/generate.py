@@ -11,6 +11,7 @@ PUBLIC_TOKEN  optional, reads the contribution calendar. A token that is not
               sees the same totals as the public profile, including
               anonymised private contributions. Falls back to GH_TOKEN.
 """
+import base64
 import datetime as dt
 import html
 import json
@@ -44,7 +45,10 @@ THEMES = {
     "dark": dict(border="#3d444d", text="#f0f6fc", muted="#9198a1", tile="#151b23",
                  accent="#20c997", soft="#087f5b", track="#262c36"),
 }
-OUT = pathlib.Path(__file__).resolve().parent.parent / "assets"
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+OUT = ROOT / "assets"
+# project cards: two per row, the left one carries the gutter as transparent padding
+CARD_W, CARD_H, GUTTER = 416, 72, 12
 
 
 # ------------------------------------------------------------------- data ---
@@ -230,7 +234,66 @@ def render(d, t):
             f'font-family="{FONT}" role="img"><title>{esc(title)}</title>{b}</svg>\n')
 
 
+def project_card(project, t, pad_right):
+    w, h = CARD_W, CARD_H
+    b = (f'<rect x="0.5" y="0.5" width="{w - 1}" height="{h - 1}" rx="14" fill="{t["tile"]}" stroke="{t["border"]}"/>')
+    icon = project.get("icon")
+    if icon:
+        data = base64.b64encode((OUT / "icons" / icon).read_bytes()).decode()
+        b += ('<clipPath id="i"><rect x="16" y="16" width="40" height="40" rx="10"/></clipPath>'
+              f'<image x="16" y="16" width="40" height="40" clip-path="url(#i)" href="data:image/png;base64,{data}"/>')
+    else:
+        b += (f'<rect x="16" y="16" width="40" height="40" rx="10" fill="{t["accent"]}"/>'
+              f'<text x="36" y="43" font-size="20" font-weight="700" text-anchor="middle" fill="{t["tile"]}">'
+              f'{esc(project["name"][0])}</text>')
+    b += (f'<text x="70" y="32" font-size="14" font-weight="600" fill="{t["text"]}">{esc(project["name"])}</text>'
+          f'<text x="70" y="51" font-size="12" fill="{t["muted"]}">{esc(project["description"])}</text>')
+    cx, cy = w - 32, h / 2
+    b += (f'<circle cx="{cx}" cy="{cy}" r="14" fill="none" stroke="{t["border"]}"/>'
+          f'<path d="M{cx - 4} {cy + 4} L{cx + 4} {cy - 4} M{cx - 2.5} {cy - 4} H{cx + 4} V{cy + 2.5}" fill="none" '
+          f'stroke="{t["muted"]}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>')
+    tw, th = w + (GUTTER if pad_right else 0), h + GUTTER
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{tw}" height="{th}" viewBox="0 0 {tw} {th}" '
+            f'font-family="{FONT}" role="img"><title>{esc(project["name"])} — {esc(project["description"])}</title>{b}</svg>\n')
+
+
+def render_projects():
+    projects = json.loads((ROOT / "scripts" / "projects.json").read_text(encoding="utf-8"))
+    out = OUT / "projects"
+    out.mkdir(parents=True, exist_ok=True)
+    keep, rows = set(), []
+    for i, project in enumerate(projects):
+        left = i % 2 == 0
+        for theme, tokens in THEMES.items():
+            name = f'{project["slug"]}-{theme}.svg'
+            (out / name).write_text(project_card(project, tokens, left), encoding="utf-8")
+            keep.add(name)
+        base = f'assets/projects/{project["slug"]}'
+        width = CARD_W + (GUTTER if left else 0)
+        cell = (f'<a href="{esc(project["url"])}"><picture>'
+                f'<source media="(prefers-color-scheme: dark)" srcset="{base}-dark.svg" />'
+                f'<source media="(prefers-color-scheme: light)" srcset="{base}-light.svg" />'
+                f'<img width="{width}" src="{base}-light.svg" alt="{esc(project["name"])} — {esc(project["description"])}" />'
+                f'</picture></a>')
+        if left:
+            rows.append(cell)
+        else:
+            rows[-1] += cell
+    for stale in out.glob("*.svg"):
+        if stale.name not in keep:
+            stale.unlink()
+
+    readme = ROOT / "README.md"
+    text = readme.read_text(encoding="utf-8")
+    start, end = "<!-- projects:start -->", "<!-- projects:end -->"
+    if start in text and end in text:
+        head, rest = text.split(start, 1)
+        tail = rest.split(end, 1)[1]
+        readme.write_text(f"{head}{start}\n<p>\n" + "<br />\n".join(rows) + f"\n</p>\n{end}{tail}", encoding="utf-8")
+
+
 def main():
+    render_projects()
     data = fetch()
     OUT.mkdir(exist_ok=True)
     for theme, tokens in THEMES.items():
